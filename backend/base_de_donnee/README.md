@@ -30,6 +30,8 @@ Ces deux schémas sont la référence du modèle.
 
 La base refuse d'elle-même les prix à 0, les stocks négatifs, les soldes de points négatifs, les emails en double et les tailles hors de la liste `XS`, `S`, `M`, `L`, `XL`, `XXL`, `UNIQUE` (en majuscules).
 
+La ligne `utilisateur` se crée toute seule : à chaque inscription dans Supabase Auth, le trigger `trg_creer_utilisateur` l'ajoute avec le nom donné à l'inscription (à défaut, la partie de l'email avant le `@`). Ne jamais créer de ligne `utilisateur` à la main.
+
 Le solde d'une carte se met à jour tout seul : chaque ligne ajoutée dans `mouvement_points` modifie `points_accumules` (trigger `trg_maj_solde_points`). Ne jamais modifier le solde à la main, ni modifier ou supprimer un mouvement : pour corriger, ajouter un mouvement `ajustement`.
 
 ## Rôles
@@ -54,8 +56,9 @@ Dans `backend/base_de_donnee/`, à exécuter dans cet ordre :
 | `03_views.sql` | Vues pour le site — **à finaliser avec `aomi_user`** |
 | `04_security.sql` | Active le RLS et ferme l'API publique de Supabase |
 | `05_auth_supabase.sql` | Relie `utilisateur` aux comptes Supabase Auth (`auth.users`) |
+| `06_inscription_utilisateur.sql` | Crée automatiquement la ligne `utilisateur` à chaque inscription |
 
-Les fichiers 01 à 04 commencent par `SET ROLE aomi_dev;` (avec le point-virgule) pour que les objets créés appartiennent à `aomi_dev`. Le fichier 05 commence au contraire par `RESET ROLE;` : seul `postgres` peut créer un lien vers le schéma `auth` de Supabase.
+Les fichiers 01 à 04 commencent par `SET ROLE aomi_dev;` (avec le point-virgule) pour que les objets créés appartiennent à `aomi_dev`. Le fichier 05 commence au contraire par `RESET ROLE;` : seul `postgres` peut créer un lien vers le schéma `auth` de Supabase. Le fichier 06 crée sa fonction en tant que `aomi_dev`, puis repasse en `postgres` pour poser le trigger sur `auth.users`.
 
 ## Installation
 
@@ -80,7 +83,10 @@ SELECT 'tables avec RLS', count(*), 13
 FROM pg_tables WHERE schemaname = 'public' AND rowsecurity
 UNION ALL
 SELECT 'lien auth.users', count(*), 1
-FROM pg_constraint WHERE conname = 'utilisateur_auth_user_id_fkey';
+FROM pg_constraint WHERE conname = 'utilisateur_auth_user_id_fkey'
+UNION ALL
+SELECT 'trigger inscription', count(*), 1
+FROM pg_trigger WHERE tgname = 'trg_creer_utilisateur';
 ```
 
 Chaque ligne doit avoir `nb` égal à `attendu`.
@@ -165,14 +171,33 @@ La connexion est gérée par `backend/api/db.py` : il lit `URL_BASE` dans le `.e
 
 ### Authentification
 
-`backend/api/auth.py` gère l'inscription, la connexion et la déconnexion avec Supabase Auth. Pour l'essayer, depuis `backend/` :
+`backend/api/auth.py` gère l'inscription, la connexion et la déconnexion avec Supabase Auth. Il ne garde **aucune session** : chaque appel crée un client neuf, pour que deux personnes connectées en même temps ne se mélangent jamais.
+
+| Fonction | Rôle |
+|---|---|
+| `inscription(email, mot_de_passe, nom)` | Crée le compte ; la ligne `utilisateur` est créée par le trigger |
+| `connexion(email, mot_de_passe)` | Renvoie la session : `session.access_token` est le jeton qui identifie la personne, c'est lui qu'il faut garder |
+| `utilisateur_connecte(jeton)` | Renvoie l'utilisateur à qui appartient le jeton |
+| `deconnexion(jeton)` | Ferme la session de ce jeton, sur cet appareil uniquement |
+
+Un jeton reste valable jusqu'à son expiration (1 h par défaut), même après la déconnexion : il faut donc aussi l'oublier côté navigateur.
+
+Pour essayer, depuis `backend/` :
 
 ```bash
-python essai_auth.py inscription prenom@exemple.fr
+python essai_auth.py inscription prenom@exemple.fr --nom Prénom
 python essai_auth.py connexion prenom@exemple.fr
 ```
 
 Le mot de passe est demandé au clavier et ne s'affiche pas. Après l'inscription, il faut cliquer sur le lien reçu par email avant de pouvoir se connecter.
+
+Résultat attendu à la connexion :
+
+```
+Connexion réussie : prenom@exemple.fr
+Profil AOMI      : n°<id>, <nom>
+Déconnexion réussie.
+```
 
 ## Problèmes fréquents
 
@@ -180,6 +205,7 @@ Le mot de passe est demandé au clavier et ne s'affiche pas. Après l'inscriptio
 |---|---|
 | `syntax error at or near "CREATE"` | Point-virgule manquant sur la ligne précédente |
 | `permission denied for schema auth` | `05_auth_supabase.sql` exécuté en tant que `aomi_dev` : vérifier qu'il commence par `RESET ROLE;` |
+| Colonne absente dans Supabase après une modification de `01_schema.sql` | `CREATE TABLE IF NOT EXISTS` ne modifie jamais une table qui existe déjà : lancer aussi un `ALTER TABLE` dans SQL Editor |
 | `password authentication failed` | Mot de passe ou nom `<prenom>.<ref>` incorrect |
 | `Tenant or user not found` | Référence du projet incorrecte |
 | `Connection timed out` | Connexion directe utilisée au lieu du Session pooler |
@@ -187,13 +213,13 @@ Le mot de passe est demandé au clavier et ne s'affiche pas. Après l'inscriptio
 | `No module named 'api'` | Les scripts doivent être lancés depuis `backend/` |
 | `Échec : Email not confirmed` | Cliquer d'abord sur le lien reçu par email |
 | `Échec : Invalid login credentials` | Email ou mot de passe incorrect |
+| `Échec : Database error saving new user` | Le trigger n'a pas pu créer la ligne `utilisateur` (par exemple : email déjà présent dans `utilisateur`) |
+| `Profil AOMI : AUCUN` | `06_inscription_utilisateur.sql` n'a pas été exécuté : le lancer, il rattrape aussi les comptes déjà inscrits |
 | `Activate.ps1` bloqué (Windows) | Utiliser `.venv\Scripts\activate.bat` dans cmd |
 | Projet Supabase injoignable | Projet mis en pause (offre gratuite) : **Restore** dans le tableau de bord |
 
 ## À faire
 
 - [ ] Vues client (`03_views.sql`) et droits de `aomi_user`
-- [ ] Fonctions d'écriture pour `aomi_user` (inscription, panier, commande, avis)
-- [ ] Créer la ligne `utilisateur` à chaque inscription Supabase Auth
-- [ ] Un client Supabase par requête dans `auth.py` (aujourd'hui partagé)
+- [ ] Fonctions d'écriture pour `aomi_user` (panier, commande, avis)
 - [ ] `seed.sql` avec des données de test
