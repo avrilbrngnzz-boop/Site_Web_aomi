@@ -10,3 +10,8 @@ Créer une boutique en ligne de vêtements permettant aux clients de consulter l
 
 ### Modèle logique (MLD)
 ![MLD AOMI](docs/aomi_mld.png)
+
+
+## Installation
+
+Base de données, configuration du `.env` et authentification : voir [backend/base_de_donnee/README.md](backend/base_de_donnee/README.md).

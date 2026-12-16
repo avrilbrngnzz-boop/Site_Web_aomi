@@ -3,10 +3,10 @@ SET ROLE aomi_dev;
 CREATE TABLE IF NOT EXISTS utilisateur(
     id_utilisateur SERIAL PRIMARY KEY,
     nom  VARCHAR(50) NOT NULL,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    mot_de_passe  VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL UNIQUE,
     role_utilisateur VARCHAR(20) NOT NULL DEFAULT 'utilisateur' Check (role_utilisateur IN ('utilisateur', 'analyste', 'admin')),
-    date_creation TIMESTAMPTZ  not null DEFAULT now()
+    date_creation TIMESTAMPTZ  not null DEFAULT now(),
+    auth_user_id UUID NOT NULL UNIQUE
 );
 
 
@@ -129,7 +129,7 @@ SET search_path = public
 AS $$
 BEGIN
     UPDATE carte_fidelite
-    SET solde_points = solde_points + NEW.points
+    SET points_accumules = points_accumules + NEW.points
     WHERE id_carte = NEW.id_carte;
     RETURN NEW;
 END;
