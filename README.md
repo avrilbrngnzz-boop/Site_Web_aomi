@@ -15,3 +15,5 @@ Créer une boutique en ligne de vêtements permettant aux clients de consulter l
 ## Installation
 
 Base de données, configuration du `.env` et authentification : voir [backend/base_de_donnee/README.md](backend/base_de_donnee/README.md).
+
+Activation environnement : source .venv/bin/activate

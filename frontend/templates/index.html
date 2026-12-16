@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AOMI - Boutique</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <h1>AOMI</h1>
+    <section>
+        <h2>Découvrir AOMI</h2>
+    </section>
+
+    <h2>Notre collection</h2>
+    <div class="catalogue">
+        {% for tenu in tenus %}
+        <div class="carte-produit">
+            <img src="/static/images/{{ tenu.image }}" alt="{{ tenu.nom }}">
+            <h3>{{ tenu.nom }}</h3>
+            <p>{{ tenu.prix }} €</p>
+            <button>+</button>
+            <button>♡</button>
+        </div>
+    {% endfor %}
+    </div>
+
+    <section>
+        <h2>Nos avis</h2>
+    </section>
+
+    <section>
+        <h2>AOMI FOOTER</h2>
+    </section>
+
+</body>
+</html>

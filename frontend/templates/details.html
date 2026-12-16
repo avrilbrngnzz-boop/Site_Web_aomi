@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <title>Document</title>
+</head>
+<body>
+      <h2>Notre collection</h2>
+    <div class="catalogue">
+        {% for vetement in vetements %}
+        <div class="carte-produit">
+            <img src="/static/images/{{ vetement.image }}" alt="{{ vetement.nom }}">
+            <h3>{{ vetement.nom }}</h3>
+            <p>{{ vetement.prix }} €</p>
+            <button>+</button>
+            <button>♡</button>
+        </div>
+    {% endfor %}
+    </div>
+</body>
+</html>
